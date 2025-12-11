@@ -1,0 +1,10 @@
+.idea/
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userprefs
+*.log
+*.db
+*.sqlite
