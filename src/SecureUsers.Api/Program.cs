@@ -7,19 +7,35 @@ using SecureUsers.Application.Interfaces;
 using SecureUsers.Domain.Entities;
 using SecureUsers.Infrastructure.Persistence;
 using SecureUsers.Infrastructure.Security;
-using SecureUsers.Infrastructure.Services;
 using SecureUsers.Infrastructure.Seed;
+using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
+using SecureUsers.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// DbContext (PostgreSQL por defecto)
+// ======================
+//  DbContext (MySQL Aiven, configurable)
+// ======================
+
+// 1️⃣ Primero intenta leer de appsettings.json → "ConnectionStrings:DefaultConnection"
+// 2️⃣ Si no está, busca en variable de entorno DEFAULT_CONNECTION
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                      ?? Environment.GetEnvironmentVariable("DEFAULT_CONNECTION")
+                      ?? throw new InvalidOperationException(
+                          "Connection string 'DefaultConnection' not found. " +
+                          "Configúrala en appsettings.json o en la variable de entorno DEFAULT_CONNECTION.");
+
+// 👉 Para MySQL (Pomelo)
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"));
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
+    // Si quisieras SQLite en local, cambiarías esto por:
+    // options.UseSqlite(connectionString);
 });
 
-
+// ======================
 // Identity
+// ======================
 builder.Services
     .AddIdentityCore<ApplicationUser>(options =>
     {
@@ -28,13 +44,15 @@ builder.Services
         options.Password.RequireLowercase = true;
         options.Password.RequireNonAlphanumeric = true;
         options.Password.RequiredLength = 8;
-        options.User.RequireUniqueEmail = true; // refuerza el criterio del email único
+        options.User.RequireUniqueEmail = true;
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>()
     .AddSignInManager();
 
-// Opciones JWT
+// ======================
+// JWT Options + Generator
+// ======================
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
@@ -42,9 +60,17 @@ builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 
-// Auth JWT middleware
+// ======================
+// Autenticación JWT
+// ======================
 var jwtSection = builder.Configuration.GetSection("Jwt");
-var jwtKey = jwtSection["Key"]!;
+
+// La clave puede venir del appsettings o de variable de entorno (recomendado en despliegue)
+var jwtKey = jwtSection["Key"]
+             ?? Environment.GetEnvironmentVariable("JWT__KEY")
+             ?? throw new InvalidOperationException(
+                 "JWT Key no configurada. Define 'Jwt:Key' en appsettings o 'JWT__KEY' como variable de entorno.");
+
 var keyBytes = Encoding.UTF8.GetBytes(jwtKey);
 
 builder.Services.AddAuthentication(options =>
@@ -69,27 +95,38 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
+// ======================
+// Swagger
+// ======================
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(); // si luego quieres, aquí puedes agregar configuración para JWT en Swagger
 
 var app = builder.Build();
 
+// ======================
+// Migraciones / Seed
+// ======================
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     var db = services.GetRequiredService<AppDbContext>();
-    await db.Database.EnsureCreatedAsync();
+
+    // 👉 Con MySQL es mucho mejor usar Migrate() que EnsureCreated()
+    await db.Database.MigrateAsync();
 
     var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
     var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
     await IdentitySeeder.SeedAsync(userManager, roleManager);
 }
 
+// ======================
+// Middleware
+// ======================
 
+// Swagger siempre habilitado (útil mientras desarrollas y pruebas)
 app.UseSwagger();
 app.UseSwaggerUI();
-
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,9 +1,9 @@
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Data Source=secureusers.db"
+    "DefaultConnection": "Server=YOUR_SERVER;Port=3306;Database=YOUR_DB;User Id=YOUR_USER;Password=YOUR_PASSWORD;SslMode=Required;"
   },
   "Jwt": {
-    "Key": "CAMBIA_ESTA_CLAVE_POR_UNA_MUY_LARGA_Y_SECRETA_1234567890",
+    "Key": "YOUR_SUPER_SECRET_KEY_MUST_BE_LONG_ENOUGH",
     "Issuer": "SecureUsers",
     "Audience": "SecureUsersClients",
     "AccessTokenMinutes": 30,

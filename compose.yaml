@@ -1,0 +1,9 @@
+services:
+  secureusers.api:
+    image: secureusers.api
+    build:
+      context: .
+      dockerfile: src/SecureUsers.Api/Dockerfile
+    ports:
+      - "8080:8080"
+

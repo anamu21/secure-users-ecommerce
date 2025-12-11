@@ -3,7 +3,13 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Opcional: genera XML de documentación (útil si vas a publicar el paquete o usar analyzers) -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
   </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\SecureUsers.Domain\SecureUsers.Domain.csproj" />
   </ItemGroup>
